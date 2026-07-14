@@ -1,0 +1,261 @@
+
+{% extends "base.html" %}
+
+{% block title %}Employees - Employee Payroll Management System{% endblock %}
+
+{% block content %}
+<nav class="navbar">
+    <div class="nav-container">
+        <h1 class="nav-brand">Employee Payroll System</h1>
+        <div class="nav-links">
+            <a href="/dashboard" class="nav-link">Dashboard</a>
+            <a href="/departments" class="nav-link">Departments</a>
+            <a href="/employees" class="nav-link active">Employees</a>
+            <a href="/attendance" class="nav-link">Attendance</a>
+            <a href="/leave" class="nav-link">Leave</a>
+            <a href="/salary" class="nav-link active">Salary</a>
+            <a href="/reports" class="nav-link">Reports</a>
+            <a href="/" class="nav-link">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="header">
+        <h2>Employees</h2>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <input type="text" id="search-employees" placeholder="Search employees..." 
+                style="padding: 0.75rem 1rem; border-radius: 25px; border: 2px solid #e2e8f0; font-size: 1rem; min-width: 300px;">
+            <button class="btn btn-primary" onclick="showAddModal()">Add Employee</button>
+        </div>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>First Name</th>
+                <th>Last Name</th>
+                <th>Gender</th>
+                <th>DOB</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Designation</th>
+                <th>Basic Salary</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="employees-table">
+        </tbody>
+    </table>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="employee-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h3 id="modal-title">Add Employee</h3>
+        <form id="employee-form">
+            <input type="hidden" id="emp-id">
+            <div class="form-group">
+                <label for="emp-first-name">First Name</label>
+                <input type="text" id="emp-first-name" required>
+            </div>
+            <div class="form-group">
+                <label for="emp-last-name">Last Name</label>
+                <input type="text" id="emp-last-name" required>
+            </div>
+            <div class="form-group">
+                <label for="emp-gender">Gender</label>
+                <select id="emp-gender" required>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="emp-dob">Date of Birth</label>
+                <input type="date" id="emp-dob" required>
+            </div>
+            <div class="form-group">
+                <label for="emp-phone">Phone</label>
+                <input type="text" id="emp-phone" required>
+            </div>
+            <div class="form-group">
+                <label for="emp-email">Email</label>
+                <input type="email" id="emp-email" required>
+            </div>
+            <div class="form-group">
+                <label for="emp-address">Address</label>
+                <textarea id="emp-address" required></textarea>
+            </div>
+            <div class="form-group">
+                <label for="emp-hire-date">Hire Date</label>
+                <input type="date" id="emp-hire-date" required>
+            </div>
+            <div class="form-group">
+                <label for="emp-department">Department</label>
+                <select id="emp-department" required></select>
+            </div>
+            <div class="form-group">
+                <label for="emp-designation">Designation</label>
+                <input type="text" id="emp-designation" required>
+            </div>
+            <div class="form-group">
+                <label for="emp-salary">Basic Salary</label>
+                <input type="number" step="0.01" id="emp-salary" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+    </div>
+</div>
+
+<script>
+let modal;
+let departments = [];
+
+window.onload = function() {
+    modal = document.getElementById('employee-modal');
+    loadDepartments();
+    loadEmployees();
+    
+    // Search listener
+    document.getElementById('search-employees').addEventListener('input', function(e) {
+        loadEmployees(e.target.value);
+    });
+};
+
+async function loadDepartments() {
+    try {
+        const response = await fetch('/api/departments');
+        departments = await response.json();
+        const select = document.getElementById('emp-department');
+        select.innerHTML = departments.map(dept => 
+            `<option value="${dept.department_id}">${dept.department_name}</option>`
+        ).join('');
+    } catch (error) {
+        console.error('Error loading departments:', error);
+    }
+}
+
+async function loadEmployees(search = '') {
+    try {
+        const url = search ? `/api/employees?search=${encodeURIComponent(search)}` : '/api/employees';
+        const response = await fetch(url);
+        const employees = await response.json();
+        const tbody = document.getElementById('employees-table');
+        tbody.innerHTML = employees.map(emp => `
+            <tr>
+                <td>${emp.employee_id}</td>
+                <td>${emp.first_name}</td>
+                <td>${emp.last_name}</td>
+                <td>${emp.gender}</td>
+                <td>${emp.dob}</td>
+                <td>${emp.phone}</td>
+                <td>${emp.email}</td>
+                <td>${emp.department_name}</td>
+                <td>${emp.designation}</td>
+                <td>₹${emp.basic_salary}</td>
+                <td>
+                    <button class="btn btn-small" onclick='editEmployee(${JSON.stringify(emp).replace(/'/g, "\\'")})'>Edit</button>
+                    <button class="btn btn-small btn-danger" onclick="deleteEmployee(${emp.employee_id})">Delete</button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (error) {
+        console.error('Error loading employees:', error);
+    }
+}
+
+function showAddModal() {
+    document.getElementById('modal-title').textContent = 'Add Employee';
+    document.getElementById('emp-id').value = '';
+    document.getElementById('emp-first-name').value = '';
+    document.getElementById('emp-last-name').value = '';
+    document.getElementById('emp-gender').value = 'Male';
+    document.getElementById('emp-dob').value = '';
+    document.getElementById('emp-phone').value = '';
+    document.getElementById('emp-email').value = '';
+    document.getElementById('emp-address').value = '';
+    document.getElementById('emp-hire-date').value = '';
+    document.getElementById('emp-designation').value = '';
+    document.getElementById('emp-salary').value = '';
+    modal.style.display = 'block';
+}
+
+function editEmployee(emp) {
+    document.getElementById('modal-title').textContent = 'Edit Employee';
+    document.getElementById('emp-id').value = emp.employee_id;
+    document.getElementById('emp-first-name').value = emp.first_name;
+    document.getElementById('emp-last-name').value = emp.last_name;
+    document.getElementById('emp-gender').value = emp.gender;
+    document.getElementById('emp-dob').value = emp.dob;
+    document.getElementById('emp-phone').value = emp.phone;
+    document.getElementById('emp-email').value = emp.email;
+    document.getElementById('emp-address').value = emp.address;
+    document.getElementById('emp-hire-date').value = emp.hire_date;
+    document.getElementById('emp-department').value = emp.department_id;
+    document.getElementById('emp-designation').value = emp.designation;
+    document.getElementById('emp-salary').value = emp.basic_salary;
+    modal.style.display = 'block';
+}
+
+function closeModal() {
+    modal.style.display = 'none';
+}
+
+document.getElementById('employee-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('emp-id').value;
+    const data = {
+        first_name: document.getElementById('emp-first-name').value,
+        last_name: document.getElementById('emp-last-name').value,
+        gender: document.getElementById('emp-gender').value,
+        dob: document.getElementById('emp-dob').value,
+        phone: document.getElementById('emp-phone').value,
+        email: document.getElementById('emp-email').value,
+        address: document.getElementById('emp-address').value,
+        hire_date: document.getElementById('emp-hire-date').value,
+        department_id: parseInt(document.getElementById('emp-department').value),
+        designation: document.getElementById('emp-designation').value,
+        basic_salary: parseFloat(document.getElementById('emp-salary').value)
+    };
+    
+    try {
+        if (id) {
+            await fetch(`/api/employees/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } else {
+            await fetch('/api/employees', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+        closeModal();
+        loadEmployees();
+    } catch (error) {
+        console.error('Error saving employee:', error);
+    }
+});
+
+async function deleteEmployee(id) {
+    if (confirm('Are you sure you want to delete this employee?')) {
+        try {
+            await fetch(`/api/employees/${id}`, { method: 'DELETE' });
+            loadEmployees();
+        } catch (error) {
+            console.error('Error deleting employee:', error);
+        }
+    }
+}
+
+window.onclick = function(event) {
+    if (event.target == modal) {
+        modal.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

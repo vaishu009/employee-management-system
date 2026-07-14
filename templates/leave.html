@@ -1,0 +1,217 @@
+
+{% extends "base.html" %}
+
+{% block title %}Leave Management - Employee Payroll Management System{% endblock %}
+
+{% block content %}
+<nav class="navbar">
+    <div class="nav-container">
+        <h1 class="nav-brand">Employee Payroll System</h1>
+        <div class="nav-links">
+            <a href="/dashboard" class="nav-link">Dashboard</a>
+            <a href="/departments" class="nav-link">Departments</a>
+            <a href="/employees" class="nav-link">Employees</a>
+            <a href="/attendance" class="nav-link">Attendance</a>
+            <a href="/leave" class="nav-link active">Leave</a>
+            <a href="/salary" class="nav-link">Salary</a>
+            <a href="/reports" class="nav-link">Reports</a>
+            <a href="/" class="nav-link">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="header">
+        <h2>Leave Management</h2>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <input type="text" id="search-leave" placeholder="Search leave..." 
+                style="padding: 0.75rem 1rem; border-radius: 25px; border: 2px solid #e2e8f0; font-size: 1rem; min-width: 300px;">
+            <button class="btn btn-primary" onclick="showAddModal()">Add Leave</button>
+        </div>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Employee</th>
+                <th>Leave Type</th>
+                <th>Start Date</th>
+                <th>End Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="leave-table">
+        </tbody>
+    </table>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="leave-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h3 id="modal-title">Add Leave</h3>
+        <form id="leave-form">
+            <input type="hidden" id="leave-id">
+            <div class="form-group">
+                <label for="leave-employee">Employee</label>
+                <select id="leave-employee" required></select>
+            </div>
+            <div class="form-group">
+                <label for="leave-type">Leave Type</label>
+                <select id="leave-type" required>
+                    <option value="Casual">Casual</option>
+                    <option value="Sick">Sick</option>
+                    <option value="Earned">Earned</option>
+                    <option value="Maternity">Maternity</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="leave-start">Start Date</label>
+                <input type="date" id="leave-start" required>
+            </div>
+            <div class="form-group">
+                <label for="leave-end">End Date</label>
+                <input type="date" id="leave-end" required>
+            </div>
+            <div class="form-group">
+                <label for="leave-status">Status</label>
+                <select id="leave-status" required>
+                    <option value="Pending">Pending</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+    </div>
+</div>
+
+<script>
+let modal;
+let employees = [];
+
+window.onload = function() {
+    modal = document.getElementById('leave-modal');
+    loadEmployees();
+    loadLeaves();
+    
+    // Search listener
+    document.getElementById('search-leave').addEventListener('input', function(e) {
+        loadLeaves(e.target.value);
+    });
+};
+
+async function loadEmployees() {
+    try {
+        const response = await fetch('/api/employees');
+        employees = await response.json();
+        const select = document.getElementById('leave-employee');
+        select.innerHTML = employees.map(emp => 
+            `<option value="${emp.employee_id}">${emp.first_name} ${emp.last_name}</option>`
+        ).join('');
+    } catch (error) {
+        console.error('Error loading employees:', error);
+    }
+}
+
+async function loadLeaves(search = '') {
+    try {
+        const url = search ? `/api/leaves?search=${encodeURIComponent(search)}` : '/api/leaves';
+        const response = await fetch(url);
+        const leaves = await response.json();
+        const tbody = document.getElementById('leave-table');
+        tbody.innerHTML = leaves.map(leave => `
+            <tr>
+                <td>${leave.leave_id}</td>
+                <td>${leave.first_name} ${leave.last_name}</td>
+                <td>${leave.leave_type}</td>
+                <td>${leave.start_date}</td>
+                <td>${leave.end_date}</td>
+                <td>${leave.status}</td>
+                <td>
+                    <button class="btn btn-small" onclick='editLeave(${JSON.stringify(leave).replace(/'/g, "\\'")})'>Edit</button>
+                    <button class="btn btn-small btn-danger" onclick="deleteLeave(${leave.leave_id})">Delete</button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (error) {
+        console.error('Error loading leaves:', error);
+    }
+}
+
+function showAddModal() {
+    document.getElementById('modal-title').textContent = 'Add Leave';
+    document.getElementById('leave-id').value = '';
+    document.getElementById('leave-type').value = 'Casual';
+    document.getElementById('leave-start').value = new Date().toISOString().split('T')[0];
+    document.getElementById('leave-end').value = new Date().toISOString().split('T')[0];
+    document.getElementById('leave-status').value = 'Pending';
+    modal.style.display = 'block';
+}
+
+function editLeave(leave) {
+    document.getElementById('modal-title').textContent = 'Edit Leave';
+    document.getElementById('leave-id').value = leave.leave_id;
+    document.getElementById('leave-employee').value = leave.employee_id;
+    document.getElementById('leave-type').value = leave.leave_type;
+    document.getElementById('leave-start').value = leave.start_date;
+    document.getElementById('leave-end').value = leave.end_date;
+    document.getElementById('leave-status').value = leave.status;
+    modal.style.display = 'block';
+}
+
+function closeModal() {
+    modal.style.display = 'none';
+}
+
+document.getElementById('leave-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('leave-id').value;
+    const data = {
+        employee_id: parseInt(document.getElementById('leave-employee').value),
+        leave_type: document.getElementById('leave-type').value,
+        start_date: document.getElementById('leave-start').value,
+        end_date: document.getElementById('leave-end').value,
+        status: document.getElementById('leave-status').value
+    };
+    
+    try {
+        if (id) {
+            await fetch(`/api/leaves/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } else {
+            await fetch('/api/leaves', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+        closeModal();
+        loadLeaves();
+    } catch (error) {
+        console.error('Error saving leave:', error);
+    }
+});
+
+async function deleteLeave(id) {
+    if (confirm('Are you sure you want to delete this leave record?')) {
+        try {
+            await fetch(`/api/leaves/${id}`, { method: 'DELETE' });
+            loadLeaves();
+        } catch (error) {
+            console.error('Error deleting leave:', error);
+        }
+    }
+}
+
+window.onclick = function(event) {
+    if (event.target == modal) {
+        modal.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

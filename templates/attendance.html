@@ -1,0 +1,194 @@
+
+{% extends "base.html" %}
+
+{% block title %}Attendance - Employee Payroll Management System{% endblock %}
+
+{% block content %}
+<nav class="navbar">
+    <div class="nav-container">
+        <h1 class="nav-brand">Employee Payroll System</h1>
+        <div class="nav-links">
+            <a href="/dashboard" class="nav-link">Dashboard</a>
+            <a href="/departments" class="nav-link">Departments</a>
+            <a href="/employees" class="nav-link">Employees</a>
+            <a href="/attendance" class="nav-link active">Attendance</a>
+            <a href="/leave" class="nav-link">Leave</a>
+            <a href="/salary" class="nav-link">Salary</a>
+            <a href="/reports" class="nav-link">Reports</a>
+            <a href="/" class="nav-link">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="header">
+        <h2>Attendance</h2>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <input type="text" id="search-attendance" placeholder="Search attendance..." 
+                style="padding: 0.75rem 1rem; border-radius: 25px; border: 2px solid #e2e8f0; font-size: 1rem; min-width: 300px;">
+            <button class="btn btn-primary" onclick="showAddModal()">Add Attendance</button>
+        </div>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Employee</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="attendance-table">
+        </tbody>
+    </table>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="attendance-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h3 id="modal-title">Add Attendance</h3>
+        <form id="attendance-form">
+            <input type="hidden" id="att-id">
+            <div class="form-group">
+                <label for="att-employee">Employee</label>
+                <select id="att-employee" required></select>
+            </div>
+            <div class="form-group">
+                <label for="att-date">Date</label>
+                <input type="date" id="att-date" required>
+            </div>
+            <div class="form-group">
+                <label for="att-status">Status</label>
+                <select id="att-status" required>
+                    <option value="Present">Present</option>
+                    <option value="Absent">Absent</option>
+                    <option value="Half Day">Half Day</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+    </div>
+</div>
+
+<script>
+let modal;
+let employees = [];
+
+window.onload = function() {
+    modal = document.getElementById('attendance-modal');
+    loadEmployees();
+    loadAttendance();
+    
+    // Search listener
+    document.getElementById('search-attendance').addEventListener('input', function(e) {
+        loadAttendance(e.target.value);
+    });
+};
+
+async function loadEmployees() {
+    try {
+        const response = await fetch('/api/employees');
+        employees = await response.json();
+        const select = document.getElementById('att-employee');
+        select.innerHTML = employees.map(emp => 
+            `<option value="${emp.employee_id}">${emp.first_name} ${emp.last_name}</option>`
+        ).join('');
+    } catch (error) {
+        console.error('Error loading employees:', error);
+    }
+}
+
+async function loadAttendance(search = '') {
+    try {
+        const url = search ? `/api/attendance?search=${encodeURIComponent(search)}` : '/api/attendance';
+        const response = await fetch(url);
+        const attendance = await response.json();
+        const tbody = document.getElementById('attendance-table');
+        tbody.innerHTML = attendance.map(att => `
+            <tr>
+                <td>${att.attendance_id}</td>
+                <td>${att.first_name} ${att.last_name}</td>
+                <td>${att.attendance_date}</td>
+                <td>${att.status}</td>
+                <td>
+                    <button class="btn btn-small" onclick='editAttendance(${JSON.stringify(att).replace(/'/g, "\\'")})'>Edit</button>
+                    <button class="btn btn-small btn-danger" onclick="deleteAttendance(${att.attendance_id})">Delete</button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (error) {
+        console.error('Error loading attendance:', error);
+    }
+}
+
+function showAddModal() {
+    document.getElementById('modal-title').textContent = 'Add Attendance';
+    document.getElementById('att-id').value = '';
+    document.getElementById('att-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('att-status').value = 'Present';
+    modal.style.display = 'block';
+}
+
+function editAttendance(att) {
+    document.getElementById('modal-title').textContent = 'Edit Attendance';
+    document.getElementById('att-id').value = att.attendance_id;
+    document.getElementById('att-employee').value = att.employee_id;
+    document.getElementById('att-date').value = att.attendance_date;
+    document.getElementById('att-status').value = att.status;
+    modal.style.display = 'block';
+}
+
+function closeModal() {
+    modal.style.display = 'none';
+}
+
+document.getElementById('attendance-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('att-id').value;
+    const data = {
+        employee_id: parseInt(document.getElementById('att-employee').value),
+        attendance_date: document.getElementById('att-date').value,
+        status: document.getElementById('att-status').value
+    };
+    
+    try {
+        if (id) {
+            await fetch(`/api/attendance/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } else {
+            await fetch('/api/attendance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+        closeModal();
+        loadAttendance();
+    } catch (error) {
+        console.error('Error saving attendance:', error);
+    }
+});
+
+async function deleteAttendance(id) {
+    if (confirm('Are you sure you want to delete this attendance record?')) {
+        try {
+            await fetch(`/api/attendance/${id}`, { method: 'DELETE' });
+            loadAttendance();
+        } catch (error) {
+            console.error('Error deleting attendance:', error);
+        }
+    }
+}
+
+window.onclick = function(event) {
+    if (event.target == modal) {
+        modal.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

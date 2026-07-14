@@ -1,0 +1,157 @@
+
+{% extends "base.html" %}
+
+{% block title %}Departments - Employee Payroll Management System{% endblock %}
+
+{% block content %}
+<nav class="navbar">
+    <div class="nav-container">
+        <h1 class="nav-brand">Employee Payroll System</h1>
+        <div class="nav-links">
+            <a href="/dashboard" class="nav-link">Dashboard</a>
+            <a href="/departments" class="nav-link active">Departments</a>
+            <a href="/employees" class="nav-link">Employees</a>
+            <a href="/attendance" class="nav-link">Attendance</a>
+            <a href="/leave" class="nav-link">Leave</a>
+            <a href="/salary" class="nav-link">Salary</a>
+            <a href="/reports" class="nav-link">Reports</a>
+            <a href="/" class="nav-link">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="header">
+        <h2>Departments</h2>
+        <button class="btn btn-primary" onclick="showAddModal()">Add Department</button>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Location</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="departments-table">
+        </tbody>
+    </table>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="department-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h3 id="modal-title">Add Department</h3>
+        <form id="department-form">
+            <input type="hidden" id="dept-id">
+            <div class="form-group">
+                <label for="dept-name">Department Name</label>
+                <input type="text" id="dept-name" required>
+            </div>
+            <div class="form-group">
+                <label for="dept-location">Location</label>
+                <input type="text" id="dept-location" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+    </div>
+</div>
+
+<script>
+let modal;
+
+window.onload = function() {
+    modal = document.getElementById('department-modal');
+    loadDepartments();
+};
+
+async function loadDepartments() {
+    try {
+        const response = await fetch('/api/departments');
+        const departments = await response.json();
+        const tbody = document.getElementById('departments-table');
+        tbody.innerHTML = departments.map(dept => `
+            <tr>
+                <td>${dept.department_id}</td>
+                <td>${dept.department_name}</td>
+                <td>${dept.location}</td>
+                <td>
+                    <button class="btn btn-small" onclick="editDepartment(${dept.department_id}, '${dept.department_name}', '${dept.location}')">Edit</button>
+                    <button class="btn btn-small btn-danger" onclick="deleteDepartment(${dept.department_id})">Delete</button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (error) {
+        console.error('Error loading departments:', error);
+    }
+}
+
+function showAddModal() {
+    document.getElementById('modal-title').textContent = 'Add Department';
+    document.getElementById('dept-id').value = '';
+    document.getElementById('dept-name').value = '';
+    document.getElementById('dept-location').value = '';
+    modal.style.display = 'block';
+}
+
+function editDepartment(id, name, location) {
+    document.getElementById('modal-title').textContent = 'Edit Department';
+    document.getElementById('dept-id').value = id;
+    document.getElementById('dept-name').value = name;
+    document.getElementById('dept-location').value = location;
+    modal.style.display = 'block';
+}
+
+function closeModal() {
+    modal.style.display = 'none';
+}
+
+document.getElementById('department-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('dept-id').value;
+    const data = {
+        department_name: document.getElementById('dept-name').value,
+        location: document.getElementById('dept-location').value
+    };
+    
+    try {
+        if (id) {
+            await fetch(`/api/departments/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } else {
+            await fetch('/api/departments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+        closeModal();
+        loadDepartments();
+    } catch (error) {
+        console.error('Error saving department:', error);
+    }
+});
+
+async function deleteDepartment(id) {
+    if (confirm('Are you sure you want to delete this department?')) {
+        try {
+            await fetch(`/api/departments/${id}`, { method: 'DELETE' });
+            loadDepartments();
+        } catch (error) {
+            console.error('Error deleting department:', error);
+        }
+    }
+}
+
+window.onclick = function(event) {
+    if (event.target == modal) {
+        modal.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

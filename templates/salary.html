@@ -1,0 +1,231 @@
+
+{% extends "base.html" %}
+
+{% block title %}Salary Management - Employee Payroll Management System{% endblock %}
+
+{% block content %}
+<nav class="navbar">
+    <div class="nav-container">
+        <h1 class="nav-brand">Employee Payroll System</h1>
+        <div class="nav-links">
+            <a href="/dashboard" class="nav-link">Dashboard</a>
+            <a href="/departments" class="nav-link">Departments</a>
+            <a href="/employees" class="nav-link">Employees</a>
+            <a href="/attendance" class="nav-link">Attendance</a>
+            <a href="/leave" class="nav-link">Leave</a>
+            <a href="/salary" class="nav-link active">Salary</a>
+            <a href="/reports" class="nav-link">Reports</a>
+            <a href="/" class="nav-link">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="header">
+        <h2>Salary Management</h2>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <input type="text" id="search-salary" placeholder="Search salary..." 
+                style="padding: 0.75rem 1rem; border-radius: 25px; border: 2px solid #e2e8f0; font-size: 1rem; min-width: 300px;">
+            <button class="btn btn-primary" onclick="showAddModal()">Add Salary</button>
+        </div>
+    </div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Employee</th>
+                <th>Month</th>
+                <th>Year</th>
+                <th>Basic Salary</th>
+                <th>Bonus</th>
+                <th>Deduction</th>
+                <th>Net Salary</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="salary-table">
+        </tbody>
+    </table>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="salary-modal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h3 id="modal-title">Add Salary</h3>
+        <form id="salary-form">
+            <input type="hidden" id="sal-id">
+            <div class="form-group">
+                <label for="sal-employee">Employee</label>
+                <select id="sal-employee" required></select>
+            </div>
+            <div class="form-group">
+                <label for="sal-month">Month</label>
+                <select id="sal-month" required>
+                    <option value="January">January</option>
+                    <option value="February">February</option>
+                    <option value="March">March</option>
+                    <option value="April">April</option>
+                    <option value="May">May</option>
+                    <option value="June">June</option>
+                    <option value="July">July</option>
+                    <option value="August">August</option>
+                    <option value="September">September</option>
+                    <option value="October">October</option>
+                    <option value="November">November</option>
+                    <option value="December">December</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="sal-year">Year</label>
+                <input type="number" id="sal-year" value="2024" required>
+            </div>
+            <div class="form-group">
+                <label for="sal-basic">Basic Salary</label>
+                <input type="number" step="0.01" id="sal-basic" required>
+            </div>
+            <div class="form-group">
+                <label for="sal-bonus">Bonus</label>
+                <input type="number" step="0.01" id="sal-bonus" value="0" required>
+            </div>
+            <div class="form-group">
+                <label for="sal-deduction">Deduction</label>
+                <input type="number" step="0.01" id="sal-deduction" value="0" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+    </div>
+</div>
+
+<script>
+let modal;
+let employees = [];
+
+window.onload = function() {
+    modal = document.getElementById('salary-modal');
+    loadEmployees();
+    loadSalaries();
+    
+    // Search listener
+    document.getElementById('search-salary').addEventListener('input', function(e) {
+        loadSalaries(e.target.value);
+    });
+};
+
+async function loadEmployees() {
+    try {
+        const response = await fetch('/api/employees');
+        employees = await response.json();
+        const select = document.getElementById('sal-employee');
+        select.innerHTML = employees.map(emp => 
+            `<option value="${emp.employee_id}">${emp.first_name} ${emp.last_name}</option>`
+        ).join('');
+    } catch (error) {
+        console.error('Error loading employees:', error);
+    }
+}
+
+async function loadSalaries(search = '') {
+    try {
+        const url = search ? `/api/salary?search=${encodeURIComponent(search)}` : '/api/salary';
+        const response = await fetch(url);
+        const salaries = await response.json();
+        const tbody = document.getElementById('salary-table');
+        tbody.innerHTML = salaries.map(sal => `
+            <tr>
+                <td>${sal.salary_id}</td>
+                <td>${sal.first_name} ${sal.last_name}</td>
+                <td>${sal.month}</td>
+                <td>${sal.year}</td>
+                <td>₹${sal.basic_salary}</td>
+                <td>₹${sal.bonus}</td>
+                <td>₹${sal.deduction}</td>
+                <td>₹${sal.net_salary}</td>
+                <td>
+                    <button class="btn btn-small" onclick='editSalary(${JSON.stringify(sal).replace(/'/g, "\\'")})'>Edit</button>
+                    <button class="btn btn-small btn-danger" onclick="deleteSalary(${sal.salary_id})">Delete</button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (error) {
+        console.error('Error loading salaries:', error);
+    }
+}
+
+function showAddModal() {
+    document.getElementById('modal-title').textContent = 'Add Salary';
+    document.getElementById('sal-id').value = '';
+    document.getElementById('sal-year').value = new Date().getFullYear();
+    document.getElementById('sal-basic').value = '';
+    document.getElementById('sal-bonus').value = '0';
+    document.getElementById('sal-deduction').value = '0';
+    modal.style.display = 'block';
+}
+
+function editSalary(sal) {
+    document.getElementById('modal-title').textContent = 'Edit Salary';
+    document.getElementById('sal-id').value = sal.salary_id;
+    document.getElementById('sal-employee').value = sal.employee_id;
+    document.getElementById('sal-month').value = sal.month;
+    document.getElementById('sal-year').value = sal.year;
+    document.getElementById('sal-basic').value = sal.basic_salary;
+    document.getElementById('sal-bonus').value = sal.bonus;
+    document.getElementById('sal-deduction').value = sal.deduction;
+    modal.style.display = 'block';
+}
+
+function closeModal() {
+    modal.style.display = 'none';
+}
+
+document.getElementById('salary-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('sal-id').value;
+    const data = {
+        employee_id: parseInt(document.getElementById('sal-employee').value),
+        month: document.getElementById('sal-month').value,
+        year: parseInt(document.getElementById('sal-year').value),
+        basic_salary: parseFloat(document.getElementById('sal-basic').value),
+        bonus: parseFloat(document.getElementById('sal-bonus').value),
+        deduction: parseFloat(document.getElementById('sal-deduction').value)
+    };
+    
+    try {
+        if (id) {
+            await fetch(`/api/salary/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } else {
+            await fetch('/api/salary', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+        closeModal();
+        loadSalaries();
+    } catch (error) {
+        console.error('Error saving salary:', error);
+    }
+});
+
+async function deleteSalary(id) {
+    if (confirm('Are you sure you want to delete this salary record?')) {
+        try {
+            await fetch(`/api/salary/${id}`, { method: 'DELETE' });
+            loadSalaries();
+        } catch (error) {
+            console.error('Error deleting salary:', error);
+        }
+    }
+}
+
+window.onclick = function(event) {
+    if (event.target == modal) {
+        modal.style.display = 'none';
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,61 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Employee Payroll Management System{% endblock %}
+
+{% block content %}
+<nav class="navbar">
+    <div class="nav-container">
+        <h1 class="nav-brand">Employee Payroll System</h1>
+        <div class="nav-links">
+            <a href="/dashboard" class="nav-link active">Dashboard</a>
+            <a href="/departments" class="nav-link">Departments</a>
+            <a href="/employees" class="nav-link">Employees</a>
+            <a href="/attendance" class="nav-link">Attendance</a>
+            <a href="/leave" class="nav-link">Leave</a>
+            <a href="/salary" class="nav-link">Salary</a>
+            <a href="/reports" class="nav-link">Reports</a>
+            <a href="/" class="nav-link">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <h2>Dashboard</h2>
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>Total Employees</h3>
+            <p id="total-employees">-</p>
+        </div>
+        <div class="stat-card">
+            <h3>Total Departments</h3>
+            <p id="total-departments">-</p>
+        </div>
+        <div class="stat-card">
+            <h3>Today's Attendance</h3>
+            <p id="today-attendance">-</p>
+        </div>
+        <div class="stat-card">
+            <h3>Pending Leaves</h3>
+            <p id="pending-leaves">-</p>
+        </div>
+    </div>
+</div>
+
+<script>
+async function loadDashboardStats() {
+    try {
+        const response = await fetch('/api/dashboard/stats');
+        const stats = await response.json();
+        document.getElementById('total-employees').textContent = stats.total_employees;
+        document.getElementById('total-departments').textContent = stats.total_departments;
+        document.getElementById('today-attendance').textContent = stats.today_attendance;
+        document.getElementById('pending-leaves').textContent = stats.pending_leaves;
+    } catch (error) {
+        console.error('Error loading stats:', error);
+    }
+}
+
+window.onload = loadDashboardStats;
+</script>
+{% endblock %}

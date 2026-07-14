@@ -1,0 +1,36 @@
+
+{% extends "base.html" %}
+
+{% block title %}Reports - Employee Payroll Management System{% endblock %}
+
+{% block content %}
+<nav class="navbar">
+    <div class="nav-container">
+        <h1 class="nav-brand">Employee Payroll System</h1>
+        <div class="nav-links">
+            <a href="/dashboard" class="nav-link">Dashboard</a>
+            <a href="/departments" class="nav-link">Departments</a>
+            <a href="/employees" class="nav-link">Employees</a>
+            <a href="/attendance" class="nav-link">Attendance</a>
+            <a href="/leave" class="nav-link">Leave</a>
+            <a href="/salary" class="nav-link">Salary</a>
+            <a href="/reports" class="nav-link active">Reports</a>
+            <a href="/" class="nav-link">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <h2>Reports</h2>
+    <div class="stats-grid" style="margin-top: 2rem;">
+        <div class="stat-card" style="cursor: pointer;" onclick="window.location.href='/api/reports/employees/csv'">
+            <h3>Download Employees Report</h3>
+            <p style="font-size: 1.25rem; margin-top: 1rem;">📥 CSV</p>
+        </div>
+        <div class="stat-card" style="cursor: pointer;" onclick="window.location.href='/api/reports/salary/csv'">
+            <h3>Download Salary Report</h3>
+            <p style="font-size: 1.25rem; margin-top: 1rem;">📥 CSV</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
